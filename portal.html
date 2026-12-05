@@ -83,11 +83,11 @@ function doLogin(){
 function load(){
   return rpc('exam_list',{p_phone:S.me.phone,p_code:S.me.code}).then(function(d){
     if(d.error){sv('pt_me',null);S.me=null;loginView(d.error);throw new Error(d.error)}
-    S.d=d;S.me.name=d.name||S.me.name;S.rev={};S.W=null;S.vd=null;flush();
+    S.d=d;S.me.name=d.name||S.me.name;S.rev={};S.W=null;S.vd=null;S.bd=null;flush();
     S.vdTry=0;return Promise.all([rpc('portal_old',{p_phone:S.me.phone,p_code:S.me.code}).then(function(o){S.old=(Array.isArray(o)?o:[]).map(function(x){return {exam_id:'old:'+x.pub_id,title:x.title,score:+x.score||0,total:+x.total||0,at:x.at,review:!!x.review,old:1}})}).catch(function(){S.old=[]}),rpc('portal_stats',{p_phone:S.me.phone,p_code:S.me.code}).then(function(s){S.st={};(Array.isArray(s)?s:[]).forEach(function(x){S.st[x.exam_id]=x})}).catch(function(){S.st={}}),rpc('portal_notes',{p_phone:S.me.phone,p_code:S.me.code}).then(function(n){S.nt={};(Array.isArray(n)?n:[]).forEach(function(x){S.nt[x.exam_id]=x.note})}).catch(function(){S.nt={}})]);
   }).then(function(){home()});
 }
-function logout(){sv('pt_me',null);S.me=S.d=null;loginView()}
+function logout(){sv('pt_me',null);S.me=S.d=S.bd=null;loginView()}
 
 /* ---------- الرئيسية ---------- */
 function avail(){return (S.d.exams||[]).filter(function(e){return e.in_progress||(e.used<e.max_attempts&&!e.solved)})}
@@ -95,8 +95,8 @@ function home(){
   clearInterval(S.tm);
   var av=avail(),seen=ld('pt_seen')||[],nw=av.filter(function(e){return seen.indexOf(e.id)<0}),nbg=newBadges();
   $('app').innerHTML=(pushOK()&&!ld('pt_push')&&Notification.permission!=='denied'?'<div class="nb" onclick="pushOn()"><span>🔔 فعّل التنبيهات عشان يوصلك أي اختبار أو فيديو جديد</span><span>تفعيل</span></div>':'')+'<div class="top card"><div><b>أهلاً '+esc(S.me.name||'')+' 👋</b><div class="m">بوابة الطالب</div></div><button class="g" onclick="logout()">خروج</button></div>'+
-  (nbg.length?'<div class="nb" style="background:#dcfce7;border-color:#86efac" onclick="tab(\'old\')"><span>🎉 شارة جديدة: '+nbg.map(function(b){return b.i+' '+b.n}).join('، ')+'</span><span>شوفها ←</span></div>':'')+(nw.length&&S.tab!=='new'?'<div class="nb" onclick="tab(\'new\')"><span>🔔 '+(nw.length>1?nw.length+' اختبارات جديدة متاحة':'اختبار جديد: '+esc(nw[0].title))+'</span><span>افتح ←</span></div>':'')+'<div class="tabs">'+[['new','🆕 الاختبارات الجديدة'+(av.length?' <span class="dot">'+av.length+'</span>':'')],['old','📊 اختباراتي القديمة'],['err','❌ أخطائي'],['vid','🎬 الفيديوهات']].map(function(t){return '<button class="'+(S.tab===t[0]?'on':'')+'" onclick="tab(\''+t[0]+'\')">'+t[1]+'</button>'}).join('')+'</div><div id="body"></div>';
-  ({new:tNew,old:tOld,err:tErr,vid:tVid})[S.tab]();
+  (nbg.length?'<div class="nb" style="background:#dcfce7;border-color:#86efac" onclick="tab(\'old\')"><span>🎉 شارة جديدة: '+nbg.map(function(b){return b.i+' '+b.n}).join('، ')+'</span><span>شوفها ←</span></div>':'')+(nw.length&&S.tab!=='new'?'<div class="nb" onclick="tab(\'new\')"><span>🔔 '+(nw.length>1?nw.length+' اختبارات جديدة متاحة':'اختبار جديد: '+esc(nw[0].title))+'</span><span>افتح ←</span></div>':'')+'<div class="tabs">'+[['new','🆕 الاختبارات الجديدة'+(av.length?' <span class="dot">'+av.length+'</span>':'')],['old','📊 اختباراتي القديمة'],['err','❌ أخطائي'],['vid','🎬 الفيديوهات'],['rank','🏆 ترتيبي']].map(function(t){return '<button class="'+(S.tab===t[0]?'on':'')+'" onclick="tab(\''+t[0]+'\')">'+t[1]+'</button>'}).join('')+'</div><div id="body"></div>';
+  ({new:tNew,old:tOld,err:tErr,vid:tVid,rank:tRank})[S.tab]();
 }
 function tab(t){S.tab=t;home()}
 
@@ -259,6 +259,84 @@ function vPlay(id){
   S.inPr=true;var w=ld('pt_w')||[];if(w.indexOf(id)<0){w.push(id);sv('pt_w',w)}if(S.vd){S.vd.watched=S.vd.watched||[];if(S.vd.watched.indexOf(id)<0)S.vd.watched.push(id)}rpc('portal_video_mark',{p_phone:S.me.phone,p_code:S.me.code,p_video:id}).catch(function(){});
   $('body').innerHTML='<button class="g sm" onclick="vBack()">→ رجوع</button><div class="card" style="margin-top:8px"><b>'+esc(v.title)+'</b><div style="position:relative;padding-top:56.25%;margin-top:8px;border-radius:10px;overflow:hidden;background:#000"><iframe src="https://www.youtube-nocookie.com/embed/'+y+'?rel=0&modestbranding=1&playsinline=1" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>';
 }
+
+/* ---------- 5) ترتيبي: متفوق العام / الشهر / الأسبوع (من لوحة المتفوقين التي ينشرها المعلم) ---------- */
+function tRank(){
+  S.inPr=false;
+  var c=S.bd;
+  if(c&&Date.now()-c.t<120000){RankingTab.render($('body'),c.d);return}
+  $('body').innerHTML='<div class="card m">⏳ جارٍ تحميل الترتيب...</div>';
+  rpc('portal_get',{p_phone:S.me.phone,p_code:S.me.code}).then(function(r){
+    if(S.tab!=='rank')return;
+    if(r&&r.error){$('body').innerHTML='<div class="card m" style="text-align:center">🏆 '+esc(r.error)+'</div>';return}
+    S.bd={t:Date.now(),d:r};RankingTab.render($('body'),r);
+  }).catch(function(){
+    if(S.tab!=='rank')return;
+    $('body').innerHTML='<div class="card m" style="text-align:center">🏆 تعذّر تحميل الترتيب الآن. تأكد من النت وجرّب تاني، ولو استمرت المشكلة كلّم المعلم.</div>';
+  });
+}
+/* ---- وحدة عرض لوحة المتفوقين ---- */
+/* تبويب «ترتيبي» لبوابة الطالب — عصير الكتب
+   الاستخدام: RankingTab.render(document.getElementById('box'), snapshot.data)
+   حيث snapshot.data هي نفس البيانات التي يقرأها portal.html من جدول portal_snapshots (وفيها الحقل board). */
+(function(){
+'use strict';
+var css='.rk{direction:rtl;font-family:Cairo,Tahoma,sans-serif;color:#1e293b;max-width:640px;margin:0 auto}'+
+'.rk *{box-sizing:border-box}.rk-seg{display:flex;gap:6px;margin:0 0 10px}.rk-seg button{flex:1;border:0;border-radius:11px;padding:10px 6px;font:700 14px inherit;font-family:inherit;background:#e2e8f0;color:#475569;cursor:pointer;min-height:44px}'+
+'.rk-seg button.on{background:#1e40af;color:#fff;box-shadow:0 4px 12px rgba(30,64,175,.25)}.rk-seg.sc button.on{background:#0f766e;box-shadow:0 4px 12px rgba(15,118,110,.25)}'+
+'.rk-me{background:linear-gradient(135deg,#1e40af,#6d28d9);color:#fff;border-radius:18px;padding:16px;margin:0 0 12px;box-shadow:0 10px 26px rgba(30,64,175,.25)}'+
+'.rk-me .big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.rk-me .n{font-size:44px;font-weight:800;line-height:1}.rk-me .of{font-size:16px;opacity:.9}'+
+'.rk-badge{display:inline-block;margin-top:8px;padding:5px 11px;border-radius:999px;font-size:13px;font-weight:700;background:rgba(255,255,255,.2)}.rk-badge.up{background:#16a34a}.rk-badge.down{background:#dc2626}'+
+'.rk-st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.rk-st div{background:rgba(255,255,255,.15);border-radius:12px;padding:8px;text-align:center}.rk-st b{display:block;font-size:17px}.rk-st span{font-size:11px;opacity:.9}'+
+'.rk-need{margin-top:10px;font-size:13px;background:rgba(255,255,255,.16);border-radius:12px;padding:8px 10px}'+
+'.rk-list{background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(15,23,42,.07);overflow:hidden}.rk-h{padding:12px 14px;font-weight:800;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}'+
+'.rk-row{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid #f1f5f9}.rk-row:last-child{border-bottom:0}.rk-row.me{background:#eff6ff;border-right:4px solid #1e40af}'+
+'.rk-pos{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;background:#e2e8f0;color:#334155;flex:0 0 auto}.rk-pos.m1{background:#fbbf24;color:#fff}.rk-pos.m2{background:#94a3b8;color:#fff}.rk-pos.m3{background:#c2410c;color:#fff}'+
+'.rk-nm{flex:1;min-width:0;font-weight:700;font-size:14px}.rk-nm small{display:block;font-weight:600;color:#64748b;font-size:11px}.rk-sc{text-align:left;font-weight:800;font-size:14px}.rk-sc small{display:block;color:#0f766e;font-size:12px}'+
+'.rk-note{font-size:12px;color:#64748b;margin:8px 2px}.rk-empty{background:#fff;border-radius:16px;padding:22px;text-align:center;color:#475569}.rk select{font-family:inherit;font-size:13px;padding:6px 8px;border-radius:9px;border:1px solid #cbd5e1;min-height:36px}';
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function ar(n){return String(n).replace(/\d/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[d];});}
+function num(x){var v=Math.round(x*10)/10;return ar(v);}
+function render(el,data){
+  if(!document.getElementById('rkCss')){var s=document.createElement('style');s.id='rkCss';s.textContent=css;document.head.appendChild(s);}
+  var B=data&&data.board,st={p:'year',s:'grp',m:''};
+  if(!B){el.innerHTML='<div class="rk"><div class="rk-empty">🏆 لوحة المتفوقين غير متاحة حاليًا.</div></div>';return;}
+  if(!B.year.cls.me){el.innerHTML='<div class="rk"><div class="rk-empty"><div style="font-size:40px">🏆</div><b>ستظهر لك لوحة الترتيب بعد أول اختبار تؤديه</b></div></div>';return;}
+  function cur(){
+    if(st.p==='year')return {d:B.year,title:'متفوق العام',sub:'من أول اختبار حتى اليوم'};
+    if(st.p==='week')return {d:B.week,title:'متفوق الأسبوع',sub:'آخر ٧ أيام'};
+    if(st.m){var a=(B.archive||[]).filter(function(x){return x.key===st.m;})[0];if(a)return {d:a,title:'متفوق '+a.label,sub:'شهر سابق'};}
+    return {d:B.month,title:'متفوق '+B.monthLabel,sub:B.monthFallback?'الشهر السابق (لم يكتمل اختباران في الشهر الحالي بعد)':'الشهر الحالي'};
+  }
+  function draw(){
+    var c=cur(),S=c.d[st.s],me=S.me,scopeName=st.s==='grp'?'مجموعتي':'الصف كله';
+    var h='<div class="rk"><div class="rk-seg">'+[['year','🏅 العام'],['month','📅 الشهر'],['week','⚡ الأسبوع']].map(function(x){return '<button data-p="'+x[0]+'" class="'+(st.p===x[0]?'on':'')+'">'+x[1]+'</button>';}).join('')+'</div>'+
+      '<div class="rk-seg sc"><button data-s="grp" class="'+(st.s==='grp'?'on':'')+'">مجموعتي</button><button data-s="cls" class="'+(st.s==='cls'?'on':'')+'">الصف كله</button></div>';
+    if(st.p==='month'&&B.archive&&B.archive.length)h+='<div style="margin:0 0 10px"><select id="rkArch"><option value="">'+esc(B.monthLabel)+' (الحالي/الأحدث)</option>'+B.archive.map(function(a){return '<option value="'+esc(a.key)+'"'+(st.m===a.key?' selected':'')+'>'+esc(a.label)+'</option>';}).join('')+'</select></div>';
+    if(!me){h+='<div class="rk-empty">لا توجد لك اختبارات في هذه الفترة، لذلك لا يظهر ترتيبك فيها.</div>';}
+    else{
+      h+='<div class="rk-me"><div style="font-size:13px;opacity:.9">'+esc(c.title)+' · '+esc(scopeName)+'</div><div class="big"><span class="n">'+ar(me.r)+'</span><span class="of">من '+ar(S.of)+' طالب</span></div>';
+      if(me.delta>0)h+='<span class="rk-badge up">▲ صعدت '+ar(me.delta)+(me.delta===1?' مركز':me.delta===2?' مركزين':me.delta<=10?' مراكز':' مركزًا')+' عن الفترة السابقة</span>';
+      else if(me.delta<0)h+='<span class="rk-badge down">▼ نزلت '+ar(-me.delta)+(me.delta===-1?' مركز':me.delta===-2?' مركزين':me.delta>=-10?' مراكز':' مركزًا')+' — ارجع أقوى!</span>';
+      else if(me.delta===0)h+='<span class="rk-badge">ثابت على مركزك</span>';
+      if(me.inTop)h+='<div class="rk-need">🎉 أنت من الأوائل العشرة، حافظ على مكانك!</div>';
+      else h+='<div class="rk-need">باقي لك <b>'+ar(me.places)+'</b> '+(me.places===1?'مركز':me.places===2?'مركزان':'مراكز')+' للوصول إلى العاشرة'+(me.gap>0?'، وبفارق <b>'+num(me.gap)+'</b> درجة عن العاشر':'')+'.</div>';
+      h+='<div class="rk-st"><div><b>'+num(me.s)+'</b><span>مجموع درجاتك</span></div><div><b>'+num(me.p)+'٪</b><span>نسبتك (من اختباراتك)</span></div><div><b>'+ar(me.taken)+'</b><span>اختبارات أديتها</span></div></div></div>';
+    }
+    h+='<div class="rk-list"><div class="rk-h"><span>🏆 الأوائل — '+esc(scopeName)+'</span><span style="font-weight:600;color:#64748b;font-size:12px">'+esc(c.sub)+'</span></div>';
+    if(!S.top.length)h+='<div class="rk-empty">لا توجد نتائج بعد في هذه الفترة.</div>';
+    S.top.forEach(function(x){h+='<div class="rk-row'+(x.me?' me':'')+'"><div class="rk-pos'+(x.r<=3?' m'+x.r:'')+'">'+ar(x.r)+'</div><div class="rk-nm">'+esc(x.n)+(x.me?'<small>أنت</small>':'')+'</div><div class="rk-sc">'+num(x.s)+' درجة<small>'+num(x.p)+'٪</small></div></div>';});
+    h+='</div><div class="rk-note">الترتيب بمجموع الدرجات، والنسبة = درجاتك ÷ مجموع الدرجات النهائية للاختبارات التي أديتها. المتساوون في الدرجات لهم نفس المركز.'+(B.asOf?' آخر تحديث: '+esc(new Date(B.asOf).toLocaleString('ar-EG'))+'.':'')+'</div></div>';
+    el.innerHTML=h;
+    Array.prototype.forEach.call(el.querySelectorAll('[data-p]'),function(b){b.onclick=function(){st.p=b.getAttribute('data-p');st.m='';draw();};});
+    Array.prototype.forEach.call(el.querySelectorAll('[data-s]'),function(b){b.onclick=function(){st.s=b.getAttribute('data-s');draw();};});
+    var ar_=el.querySelector('#rkArch');if(ar_)ar_.onchange=function(){st.m=ar_.value;draw();};
+  }
+  draw();
+}
+window.RankingTab={render:render};
+})();
+
 
 /* ---------- التنبيهات ---------- */
 var VAPID='BHWCa_1qPcS5MHHgaP8hG3-I-es2OJ8YXHk0838CsKITqPBxBIJlpe8KZxjFyWiOCWJGW-glwGhri_Wl7soQXxo'; /* الصق هنا مفتاح VAPID العام (شوف خطوات التنبيهات) */
