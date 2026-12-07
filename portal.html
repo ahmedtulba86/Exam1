@@ -87,7 +87,7 @@ function load(){
     S.vdTry=0;return Promise.all([rpc('portal_old',{p_phone:S.me.phone,p_code:S.me.code}).then(function(o){S.old=(Array.isArray(o)?o:[]).map(function(x){return {exam_id:'old:'+x.pub_id,title:x.title,score:+x.score||0,total:+x.total||0,at:x.at,review:!!x.review,old:1}})}).catch(function(){S.old=[]}),rpc('portal_stats',{p_phone:S.me.phone,p_code:S.me.code}).then(function(s){S.st={};(Array.isArray(s)?s:[]).forEach(function(x){S.st[x.exam_id]=x})}).catch(function(){S.st={}}),rpc('portal_notes',{p_phone:S.me.phone,p_code:S.me.code}).then(function(n){S.nt={};(Array.isArray(n)?n:[]).forEach(function(x){S.nt[x.exam_id]=x.note})}).catch(function(){S.nt={}})]);
   }).then(function(){home()});
 }
-function logout(){sv('pt_me',null);S.me=S.d=S.bd=null;loginView()}
+function logout(){sv('pt_me',null);S.me=S.d=S.bd=null;P={sel:{},n:10,fl:'wrong'};sv('pt_pa',null);loginView()}
 
 /* ---------- الرئيسية ---------- */
 function avail(){return (S.d.exams||[]).filter(function(e){return e.in_progress||(e.used<e.max_attempts&&!e.solved)})}
@@ -95,8 +95,8 @@ function home(){
   clearInterval(S.tm);
   var av=avail(),seen=ld('pt_seen')||[],nw=av.filter(function(e){return seen.indexOf(e.id)<0}),nbg=newBadges();
   $('app').innerHTML=(pushOK()&&!ld('pt_push')&&Notification.permission!=='denied'?'<div class="nb" onclick="pushOn()"><span>🔔 فعّل التنبيهات عشان يوصلك أي اختبار أو فيديو جديد</span><span>تفعيل</span></div>':'')+'<div class="top card"><div><b>أهلاً '+esc(S.me.name||'')+' 👋</b><div class="m">بوابة الطالب</div></div><button class="g" onclick="logout()">خروج</button></div>'+
-  (nbg.length?'<div class="nb" style="background:#dcfce7;border-color:#86efac" onclick="tab(\'old\')"><span>🎉 شارة جديدة: '+nbg.map(function(b){return b.i+' '+b.n}).join('، ')+'</span><span>شوفها ←</span></div>':'')+(nw.length&&S.tab!=='new'?'<div class="nb" onclick="tab(\'new\')"><span>🔔 '+(nw.length>1?nw.length+' اختبارات جديدة متاحة':'اختبار جديد: '+esc(nw[0].title))+'</span><span>افتح ←</span></div>':'')+'<div class="tabs">'+[['new','🆕 الاختبارات الجديدة'+(av.length?' <span class="dot">'+av.length+'</span>':'')],['old','📊 اختباراتي القديمة'],['err','❌ أخطائي'],['vid','🎬 الفيديوهات'],['rank','🏆 ترتيبي']].map(function(t){return '<button class="'+(S.tab===t[0]?'on':'')+'" onclick="tab(\''+t[0]+'\')">'+t[1]+'</button>'}).join('')+'</div><div id="body"></div>';
-  ({new:tNew,old:tOld,err:tErr,vid:tVid,rank:tRank})[S.tab]();
+  (nbg.length?'<div class="nb" style="background:#dcfce7;border-color:#86efac" onclick="tab(\'old\')"><span>🎉 شارة جديدة: '+nbg.map(function(b){return b.i+' '+b.n}).join('، ')+'</span><span>شوفها ←</span></div>':'')+(nw.length&&S.tab!=='new'?'<div class="nb" onclick="tab(\'new\')"><span>🔔 '+(nw.length>1?nw.length+' اختبارات جديدة متاحة':'اختبار جديد: '+esc(nw[0].title))+'</span><span>افتح ←</span></div>':'')+'<div class="tabs">'+[['new','🆕 الاختبارات الجديدة'+(av.length?' <span class="dot">'+av.length+'</span>':'')],['old','📊 اختباراتي القديمة'],['err','❌ أخطائي'],['vid','🎬 الفيديوهات'],['prac','🎯 اختبر نفسك'],['rank','🏆 ترتيبي']].map(function(t){return '<button class="'+(S.tab===t[0]?'on':'')+'" onclick="tab(\''+t[0]+'\')">'+t[1]+'</button>'}).join('')+'</div><div id="body"></div>';
+  ({new:tNew,old:tOld,err:tErr,vid:tVid,prac:tPractice,rank:tRank})[S.tab]();
 }
 function tab(t){S.tab=t;home()}
 
@@ -258,6 +258,120 @@ function vPlay(id){
   var v=(S.vd.videos||[]).find(function(x){return x.id===id}),y=v&&ytId(v.url);if(!y)return;
   S.inPr=true;var w=ld('pt_w')||[];if(w.indexOf(id)<0){w.push(id);sv('pt_w',w)}if(S.vd){S.vd.watched=S.vd.watched||[];if(S.vd.watched.indexOf(id)<0)S.vd.watched.push(id)}rpc('portal_video_mark',{p_phone:S.me.phone,p_code:S.me.code,p_video:id}).catch(function(){});
   $('body').innerHTML='<button class="g sm" onclick="vBack()">→ رجوع</button><div class="card" style="margin-top:8px"><b>'+esc(v.title)+'</b><div style="position:relative;padding-top:56.25%;margin-top:8px;border-radius:10px;overflow:hidden;background:#000"><iframe src="https://www.youtube-nocookie.com/embed/'+y+'?rel=0&modestbranding=1&playsinline=1" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>';
+}
+
+/* ---------- 6) اختبر نفسك: تدريب ذاتي من المواضيع التي يفتحها المعلم ---------- */
+var P={sel:{},n:10,fl:'wrong'};
+function pcall(n,b){b=b||{};b.p_phone=S.me.phone;b.p_code=S.me.code;return rpc(n,b)}
+function pMsg(t){$('body').innerHTML='<div class="card m" style="text-align:center">'+t+'</div>'}
+function tPractice(){
+  S.inPr=false;clearInterval(S.tm);
+  $('body').innerHTML='<div class="card m">⏳ جارٍ التحميل...</div>';
+  pcall('practice_home').then(function(r){
+    if(S.tab!=='prac')return;
+    if(r&&r.error){pMsg('🎯 '+esc(r.error));return}
+    P.h=r;prHome();
+  }).catch(function(){if(S.tab==='prac')pMsg('🎯 التدريب الذاتي غير متاح حاليًا. جرّب بعد قليل أو كلّم المعلم.')});
+}
+function prHome(){
+  var h=P.h,st=h.stats||{},tp=h.topics||[],pcnt=st.answered>0?Math.round(st.correct/st.answered*100):0,o='';
+  if(h.active)o+='<div class="nb" onclick="prResume()"><span>⏱️ عندك اختبار لم تكمله</span><span>كمّله ←</span></div>';
+  o+='<div class="st"><div><b>'+(st.attempts||0)+'</b>اختبار أجريته</div><div><b>'+(st.answered||0)+'</b>سؤال حليته</div><div><b>'+pcnt+'%</b>نسبة الإجابات الصحيحة</div><div><b>'+(st.days||0)+'</b>يوم تدريب</div></div>';
+  if(!tp.length){pMsgAppend(o+'<div class="card m" style="text-align:center">🎯 لم يفتح المعلم مواضيع للتدريب بعد. ارجع قريبًا!</div>');return}
+  o+='<div class="card"><b>🎯 اختر ما تريد الاختبار فيه</b><div class="m" style="margin:4px 0 8px">يمكنك اختيار موضوع أو أكثر. الأسئلة تتغير في كل مرة وتبدأ بما أخطأت فيه سابقًا.</div>';
+  tp.forEach(function(t){
+    var pr=t.n>0?Math.min(100,Math.round(t.ok/t.n*100)):0;
+    o+='<label style="display:block;padding:9px 6px;border-bottom:1px solid var(--b);cursor:pointer"><span style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:20px;height:20px;min-height:0" '+(P.sel[t.id]?'checked ':'')+'onchange="prTog(this.getAttribute(\'data-id\'),this.checked)" data-id="'+esc(t.id)+'"><b style="flex:1">'+esc(t.name)+'</b><span class="m">'+t.n+' سؤال</span></span><span class="bar" style="display:block;margin-top:6px"><i style="width:'+pr+'%;background:var(--ok)"></i></span><span class="m" style="font-size:12px">حللت صح '+t.ok+' من '+t.n+'</span></label>';
+  });
+  o+='<div style="margin-top:12px"><b>عدد الأسئلة</b><div class="ch" style="grid-template-columns:repeat(5,1fr)">'+[5,10,20,30,45].map(function(n){return '<button type="button" class="'+(P.n===n?'s':'')+'" onclick="prN('+n+')" style="font-size:16px">'+n+'</button>'}).join('')+'</div>'+
+    '<div style="margin-top:8px;display:flex;gap:8px;align-items:center"><span class="m">أو رقم آخر:</span><input id="prCustom" type="number" min="1" max="60" inputmode="numeric" placeholder="1-60" style="width:90px;padding:8px;border:1px solid var(--b);border-radius:8px;font:inherit" oninput="prNc(this.value)"></div>'+
+    '<div id="prDur" class="m" style="margin-top:8px"></div></div>'+
+    '<button style="width:100%;margin-top:12px" onclick="prStart()">🚀 ابدأ الاختبار</button><div id="prErr" class="err"></div></div>';
+  var rc=h.recent||[];
+  if(rc.length){o+='<div class="card"><b>🕘 آخر محاولاتك</b>';rc.forEach(function(r){var p=r.total>0?Math.round(r.score/r.total*100):0;o+='<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--b)"><span style="flex:1"><span style="font-size:13px;font-weight:700">'+esc(r.topics||'تدريب')+'</span><br><span class="m" style="font-size:12px">'+dt(r.at)+'</span></span><span><span dir="ltr">'+r.score+' / '+r.total+'</span> '+bd(p)+'</span></div>'});o+='</div>'}
+  $('body').innerHTML=o;prDur();
+}
+function pMsgAppend(h){$('body').innerHTML=h}
+function prTog(id,on){if(on)P.sel[id]=1;else delete P.sel[id]}
+function prN(n){P.n=n;prHome()}
+function prNc(v){v=parseInt(v,10);if(v>=1&&v<=60){P.n=v;prDur()}}
+function prDur(){var e=$('prDur');if(e)e.textContent='عدد الأسئلة: '+P.n+' — الوقت: '+fmDur(P.n*4)+' (٤ دقائق لكل سؤال)'}
+function fmDur(m){var h=Math.floor(m/60),r=m%60;return (h?h+' ساعة':'')+(h&&r?' و ':'')+(r||!h?r+' دقيقة':'')}
+function prStart(){
+  var ids=Object.keys(P.sel);if(!ids.length){$('prErr').textContent='اختر موضوعًا واحدًا على الأقل';return}
+  $('prErr').textContent='';$('body').innerHTML='<div class="card m">⏳ جارٍ تجهيز اختبارك...</div>';
+  pcall('practice_start',{p_topics:ids,p_n:P.n}).then(function(r){
+    if(r.error){tPractice();setTimeout(function(){var e=$('prErr');if(e)e.textContent=r.error},300);return}
+    prRun(r);
+  }).catch(function(){tPractice()});
+}
+function prResume(){
+  $('body').innerHTML='<div class="card m">⏳ جارٍ فتح اختبارك...</div>';
+  pcall('practice_get',{p_attempt:P.h.active}).then(function(r){if(r.error){tPractice();return}r.done?prReview(r):prRun(r)}).catch(function(){tPractice()});
+}
+/* ---- أثناء الاختبار ---- */
+function prRun(r){
+  S.inPr=true;clearInterval(S.tm);
+  var loc=ld('pt_pa');
+  P.at=r.attempt;P.qs=r.questions||[];P.i=0;P.ans=r.answers||{};
+  if(loc&&loc.a===r.attempt)for(var k in loc.ans)if(!P.ans[k])P.ans[k]=loc.ans[k];
+  var left=new Date(r.started_at).getTime()+r.duration_min*60000-new Date(r.now).getTime();
+  P.end=Date.now()+left;P.sub=false;
+  S.tm=setInterval(prTick,1000);prDraw();prTick();
+}
+function prTick(){
+  var l=Math.max(0,Math.round((P.end-Date.now())/1000)),e=$('prT');
+  if(e){var m=Math.floor(l/60),s=l%60;e.textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;e.style.color=l<300?'var(--bad)':'inherit'}
+  if(l<=0&&!P.sub){prSubmit(true)}
+}
+function prDraw(){
+  var q=P.qs[P.i],a=P.ans[q.id],done=P.qs.filter(function(x){return P.ans[x.id]}).length;
+  var o='<div class="tm" style="display:flex;justify-content:space-between;align-items:center"><span>⏱️ <span id="prT">--:--</span></span><span class="m">أجبت '+done+' من '+P.qs.length+'</span></div>';
+  o+='<div class="card q"><b>سؤال '+(P.i+1)+' من '+P.qs.length+'</b><img src="'+esc(img(q.img))+'" alt="السؤال"><div class="ch">'+['a','b','c','d'].map(function(c){return '<button type="button" class="'+(a===c?'s':'')+'" onclick="prPick(\''+c+'\')">'+L[c]+'</button>'}).join('')+'</div>'+
+    '<div style="display:flex;gap:8px;margin-top:12px"><button class="sm" style="flex:1;background:#e2e8f0;color:#334155" onclick="prGo(-1)" '+(P.i===0?'disabled':'')+'>→ السابق</button>'+
+    (P.i<P.qs.length-1?'<button class="sm" style="flex:1" onclick="prGo(1)">التالي ←</button>':'<button class="sm" style="flex:1;background:var(--ok)" onclick="prSubmit(false)">✅ تسليم الاختبار</button>')+'</div></div>';
+  o+='<div class="card"><div class="m" style="margin-bottom:6px">انتقل لأي سؤال:</div><div style="display:grid;grid-template-columns:repeat(8,1fr);gap:6px">'+P.qs.map(function(x,i){var on=P.ans[x.id];return '<button type="button" class="sm" style="padding:0;min-height:36px;'+(i===P.i?'outline:3px solid #f59e0b;':'')+(on?'':'background:#e2e8f0;color:#334155')+'" onclick="prJump('+i+')">'+(i+1)+'</button>'}).join('')+'</div>'+
+    '<button style="width:100%;margin-top:10px;background:var(--ok)" onclick="prSubmit(false)">✅ تسليم الاختبار</button></div>';
+  $('body').innerHTML=o;prTick();
+}
+function prPick(c){var q=P.qs[P.i];P.ans[q.id]=c;sv('pt_pa',{a:P.at,ans:P.ans});clearTimeout(P.sv);P.sv=setTimeout(function(){pcall('practice_save',{p_attempt:P.at,p_answers:P.ans}).catch(function(){})},600);prDraw()}
+function prGo(d){P.i=Math.max(0,Math.min(P.qs.length-1,P.i+d));prDraw();window.scrollTo(0,0)}
+function prJump(i){P.i=i;prDraw();window.scrollTo(0,0)}
+function prSubmit(auto){
+  if(P.sub)return;
+  var un=P.qs.filter(function(x){return !P.ans[x.id]}).length;
+  if(!auto&&!confirm(un?'باقي '+un+' سؤال بدون إجابة. تسلّم الآن؟':'تسلّم الاختبار الآن؟'))return;
+  P.sub=true;clearInterval(S.tm);$('body').innerHTML='<div class="card m">⏳ جارٍ تصحيح اختبارك...</div>';
+  pcall('practice_submit',{p_attempt:P.at,p_answers:P.ans}).then(function(r){
+    if(r.error){P.sub=false;pMsg(esc(r.error));return}
+    sv('pt_pa',null);prReview(r);
+  }).catch(function(){P.sub=false;S.tm=setInterval(prTick,1000);prDraw();alert('تعذّر التسليم، تأكد من النت وجرّب مرة تانية')});
+}
+/* ---- النتيجة والمراجعة ---- */
+function exImgs(v){if(!v)return[];try{var a=JSON.parse(v);if(Array.isArray(a))return a}catch(e){}return [v]}
+function prReview(r){
+  S.inPr=false;clearInterval(S.tm);P.r=r;P.fl=(r.items||[]).some(function(x){return x.mine!==x.correct})?'wrong':'all';prRevDraw();window.scrollTo(0,0);
+}
+function prRevDraw(){
+  var r=P.r,its=r.items||[],p=r.total>0?Math.round(r.score/r.total*100):0,wr=its.filter(function(x){return x.mine!==x.correct}).length;
+  var msg=p>=85?'🌟 ممتاز! استمر':p>=60?'👍 كويس، وفيه مجال تتحسن':'💪 محتاج مراجعة، راجع أخطاءك تحت';
+  var o='<div class="card" style="text-align:center"><div class="m">نتيجتك</div><div style="font-size:44px;font-weight:800;color:var(--p)" dir="ltr">'+r.score+' / '+r.total+'</div><div>'+bd(p)+'</div><div style="margin-top:8px;font-weight:700">'+msg+'</div>'+
+    '<div style="display:flex;gap:8px;margin-top:12px"><button style="flex:1" onclick="tPractice()">🎯 اختبار جديد</button></div></div>';
+  o+='<div class="ch" style="grid-template-columns:1fr 1fr;margin:0 0 10px"><button type="button" class="'+(P.fl==='wrong'?'s':'')+'" style="font-size:14px" onclick="P.fl=\'wrong\';prRevDraw()">❌ أخطائي ('+wr+')</button><button type="button" class="'+(P.fl==='all'?'s':'')+'" style="font-size:14px" onclick="P.fl=\'all\';prRevDraw()">📋 كل الأسئلة ('+its.length+')</button></div>';
+  var shown=0;
+  its.forEach(function(x,i){
+    var ok=x.mine===x.correct;if(P.fl==='wrong'&&ok)return;shown++;
+    o+='<div class="card q '+(ok?'rt':'wr')+'"><b>سؤال '+(i+1)+' '+(ok?'✅':'❌')+'</b><img loading="lazy" src="'+esc(img(x.img))+'" alt="السؤال">'+
+      '<div style="margin-top:4px">إجابتك: <b>'+(x.mine?L[x.mine]||esc(x.mine):'لم تجب')+'</b> — الإجابة الصحيحة: <b style="color:var(--ok)">'+(L[x.correct]||esc(x.correct))+'</b></div>';
+    var ex='';
+    if(x.explanation)ex+='<div style="white-space:pre-wrap">'+esc(x.explanation)+'</div>';
+    exImgs(x.explanation_image).forEach(function(pth){ex+='<img loading="lazy" src="'+esc(img(pth))+'" alt="شرح" style="min-height:0">'});
+    if(x.explanation_video)ex+='<a href="'+esc(x.explanation_video)+'" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;color:var(--p);font-weight:700">🎬 شاهد شرح الفيديو</a>';
+    if(ex)o+='<div class="ex"><b>💡 الشرح</b>'+ex+'</div>';
+    o+='</div>';
+  });
+  if(!shown)o+='<div class="card" style="text-align:center">🎉 جميع إجاباتك صحيحة، أحسنت!</div>';
+  $('body').innerHTML=o;
 }
 
 /* ---------- 5) ترتيبي: متفوق العام / الشهر / الأسبوع (من لوحة المتفوقين التي ينشرها المعلم) ---------- */
