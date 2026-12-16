@@ -39,7 +39,7 @@ button.g{background:#e2e8f0;color:#334155}button:disabled{opacity:.5}
 .tm{position:sticky;top:0;background:#fff;padding:8px 12px;border-radius:12px;box-shadow:0 2px 8px #0002;z-index:6;font-weight:800}
 .wr{border-right:4px solid var(--bad)}.rt{border-right:4px solid var(--ok)}
 .ex{background:#eff6ff;border-radius:10px;padding:9px;margin-top:8px;font-size:14px}
-</style>
+.solb{display:inline-block;color:#fff;border-radius:12px;padding:12px 16px;font-weight:700;cursor:pointer;min-height:44px}@keyframes solp{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}.solpulse{animation:solp 1.6s infinite}</style>
 </head>
 <body><div class="w" id="app"></div>
 <script>
@@ -260,6 +260,38 @@ function vPlay(id){
   $('body').innerHTML='<button class="g sm" onclick="vBack()">→ رجوع</button><div class="card" style="margin-top:8px"><b>'+esc(v.title)+'</b><div style="position:relative;padding-top:56.25%;margin-top:8px;border-radius:10px;overflow:hidden;background:#000"><iframe src="https://www.youtube-nocookie.com/embed/'+y+'?rel=0&modestbranding=1&playsinline=1" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>';
 }
 
+/* ---------- أوراق الحل: تصوير اختياري بعد أي اختبار ---------- */
+var SOL={};
+function solCompress(file){return new Promise(function(res,rej){var im=new Image(),u=URL.createObjectURL(file);im.onload=function(){var mx=1600,k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){b?res(b):rej()},'image/jpeg',0.72)};im.onerror=function(){rej()};im.src=u})}
+function solUp(att,blob){var path=att+'/'+Date.now()+'_'+Math.floor(Math.random()*1e6)+'.jpg';return fetch(U+'/storage/v1/object/solutions/'+path,{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'image/jpeg'},body:blob}).then(function(r){if(!r.ok)throw new Error('up');return path})}
+function solMount(kind,att){SOL[att]=SOL[att]||{kind:kind,paths:[],th:[],busy:false,err:''};SOL.cur=att;solDraw()}
+function solDraw(){
+  var att=SOL.cur,e=$('solBox');if(!e||!att)return;
+  var s=SOL[att],n=s.paths.length,more=n<6&&!s.busy,o='';
+  var cam='<label class="solb" style="background:var(--p)">📷 '+(n?'صفحة أخرى بالكاميرا':'صوّر ورقة الحل')+'<input type="file" accept="image/*" capture="environment" hidden onchange="solPick(this)"></label>';
+  var gal='<label class="solb" style="background:#64748b">🖼️ من المعرض<input type="file" accept="image/*" hidden onchange="solPick(this)"></label>';
+  o+='<div class="card" style="border:2px dashed var(--p);text-align:center"><div class="solpulse" style="font-size:46px">📷</div>';
+  if(!n)o+='<b>ارفع صورة ورقة الحل للمعلم</b><div class="m" style="margin:4px 0 10px">صوّر الورقة اللي حليت عليها عشان المعلم يتأكد إنك حليت بإيدك. <b>اختياري</b>: لو مفيش كاميرا عندك، كمّل من غير ما تصوّر.</div>';
+  else o+='<b style="color:var(--ok)">✅ وصلت '+n+(n===1?' صفحة':' صفحات')+' للمعلم</b>';
+  if(n)o+='<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:10px 0">'+s.th.map(function(u){return '<img src="'+u+'" alt="ورقة" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--b);min-height:0">'}).join('')+'</div>';
+  if(s.busy)o+='<div class="m">⏳ جارٍ الرفع...</div>';
+  else if(more)o+='<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px">'+cam+gal+'</div>';
+  if(s.err)o+='<div class="err">'+esc(s.err)+'</div>';
+  o+='</div>';e.innerHTML=o;
+}
+function solPick(inp){
+  var f=inp.files&&inp.files[0],att=SOL.cur;if(!f||!att)return;var s=SOL[att];inp.value='';
+  s.busy=true;s.err='';solDraw();
+  solCompress(f).then(function(b){return solUp(att,b).then(function(p){return {p:p,b:b}})}).then(function(x){
+    var paths=s.paths.concat([x.p]);
+    return pcall('solution_save',{p_kind:s.kind,p_attempt:att,p_paths:paths}).then(function(r){
+      if(r&&r.error)throw new Error(r.error);
+      s.paths=paths;s.th.push(URL.createObjectURL(x.b));
+    });
+  }).catch(function(){s.err='تعذّر إرسال الصورة. تأكد من النت وجرّب تاني (أو كمّل من غير صورة).'}).then(function(){s.busy=false;solDraw()});
+}
+function solDone(){S.tab='old';load()}
+
 /* ---------- 6) اختبر نفسك: تدريب ذاتي من المواضيع التي يفتحها المعلم ---------- */
 var P={sel:{},n:10,fl:'wrong'};
 function pcall(n,b){b=b||{};b.p_phone=S.me.phone;b.p_code=S.me.code;return rpc(n,b)}
@@ -356,7 +388,7 @@ function prRevDraw(){
   var r=P.r,its=r.items||[],p=r.total>0?Math.round(r.score/r.total*100):0,wr=its.filter(function(x){return x.mine!==x.correct}).length;
   var msg=p>=85?'🌟 ممتاز! استمر':p>=60?'👍 كويس، وفيه مجال تتحسن':'💪 محتاج مراجعة، راجع أخطاءك تحت';
   var o='<div class="card" style="text-align:center"><div class="m">نتيجتك</div><div style="font-size:44px;font-weight:800;color:var(--p)" dir="ltr">'+r.score+' / '+r.total+'</div><div>'+bd(p)+'</div><div style="margin-top:8px;font-weight:700">'+msg+'</div>'+
-    '<div style="display:flex;gap:8px;margin-top:12px"><button style="flex:1" onclick="tPractice()">🎯 اختبار جديد</button></div></div>';
+    '<div style="display:flex;gap:8px;margin-top:12px"><button style="flex:1" onclick="tPractice()">🎯 اختبار جديد</button></div></div><div id="solBox"></div>';
   o+='<div class="ch" style="grid-template-columns:1fr 1fr;margin:0 0 10px"><button type="button" class="'+(P.fl==='wrong'?'s':'')+'" style="font-size:14px" onclick="P.fl=\'wrong\';prRevDraw()">❌ أخطائي ('+wr+')</button><button type="button" class="'+(P.fl==='all'?'s':'')+'" style="font-size:14px" onclick="P.fl=\'all\';prRevDraw()">📋 كل الأسئلة ('+its.length+')</button></div>';
   var shown=0;
   its.forEach(function(x,i){
@@ -371,7 +403,7 @@ function prRevDraw(){
     o+='</div>';
   });
   if(!shown)o+='<div class="card" style="text-align:center">🎉 جميع إجاباتك صحيحة، أحسنت!</div>';
-  $('body').innerHTML=o;
+  $('body').innerHTML=o;solMount('practice',r.attempt);
 }
 
 /* ---------- 5) ترتيبي: متفوق العام / الشهر / الأسبوع (من لوحة المتفوقين التي ينشرها المعلم) ---------- */
@@ -476,7 +508,7 @@ function startExam(id,resume){
     function net(ok){$('off').style.display=ok?'none':'block'}
     function push(){if(busy||done||!dirty)return;busy=true;var snap=JSON.stringify(ans);rpc('exam_save',{p_attempt:x.attempt,p_phone:S.me.phone,p_code:S.me.code,p_answers:ans}).then(function(){busy=false;if(JSON.stringify(ans)===snap)dirty=false;net(true)}).catch(function(){busy=false;net(false)})}
     window.pick=function(q,j,k,n){if(done)return;var cur=sp(ans[q]);while(cur.length<n)cur.push('');cur[j]=k;ans[q]=n>1?cur.join(','):k;sv(key,ans);dirty=true;var y=window.scrollY;draw();window.scrollTo(0,y);clearTimeout(sT);sT=setTimeout(push,600)};
-    function finish(r){sv(key,null);sv('pt_pend',null);alert(r&&r.score!=null?'تم التسليم ✅\nدرجتك: '+fm(r.score)+' من '+r.total:'تم التسليم ✅');S.tab='old';return load()}
+    function finish(r){sv(key,null);sv('pt_pend',null);S.inPr=false;var sc=(r&&r.score!=null)?'<div style="font-size:30px;font-weight:800;color:var(--p);margin-top:6px" dir="ltr">'+fm(r.score)+' / '+r.total+'</div>':'';$('app').innerHTML='<div class="card" style="text-align:center;margin-top:16px"><div style="font-size:44px">✅</div><b style="font-size:18px">تم تسليم الاختبار</b>'+sc+'</div><div id="solBox"></div><button style="width:100%;margin:6px 0 30px" onclick="solDone()">متابعة ←</button>';solMount('exam',x.attempt)}
     function submit(auto){
       if(done)return;if(!auto){var left=x.questions.filter(function(q){var c=sp(ans[q.id]),n=q.n||1;for(var j=0;j<n;j++)if(!c[j])return true;return false}).length;if(!confirm(left?'لسه '+left+' سؤال من غير إجابة. تسلّم؟':'تأكيد تسليم الاختبار؟'))return}
       done=true;clearInterval(S.tm);$('sub').disabled=true;sv(key,ans);sv('pt_pend',{attempt:x.attempt,ans:ans,leaves:leaves});
